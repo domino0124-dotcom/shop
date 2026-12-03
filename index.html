@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 商城前台 v1（2026-12-03）：首頁「最新上架」 -->
 <title>韋德機車精品 線上商城｜新莊機車改裝零件・精品配件</title>
 <meta name="description" content="韋德機車精品（新莊頭前庄）線上商城：KOSO、APEXX、EPIC、POSH、JS、仕輪、BREMBO 等機車改裝零件與精品配件，勁戰、DRG、JET SL、MMBCU 等車款適用。可來店自取、7-11 店到店、宅配。">
 <meta name="keywords" content="韋德機車精品,新莊機車精品,頭前庄機車行,機車改裝,機車零件,勁戰改裝,DRG改裝,JET SL改裝,KOSO,APEXX">
@@ -476,6 +477,9 @@ function vEmbed(u) {
 // 評價：RV[商品ID] = [[星等, 內容, 名稱, 時間, 店家回覆], ...]
 const RVof = id => ((store.get('wade_extras', null) || {}).rv || {})[id] || [];
 const starsHtml = n => `<span class="stars">${[1, 2, 3, 4, 5].map(k => `<span class="${k <= Math.round(n) ? '' : 'off'}">★</span>`).join('')}</span>`;
+// 商品「上架時間」：蝦皮同步時記下第一次看到的時間(ft)；網站新增的用編號 C+年月日時分秒 換算
+const newKey = x => { if (x.ft) return x.ft; const m = /^C(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(x.i || ''); return m ? Date.UTC(2000 + +m[1], m[2] - 1, m[3], m[4] - 8, m[5], m[6]) : 0; };
+const byNew = (a, b) => (newKey(b) - newKey(a)) || ((Number(b.i) || 0) - (Number(a.i) || 0));
 function priceTxt(p) { return p.p === p.P ? money(p.p) : money(p.p) + ' – ' + Number(p.P).toLocaleString('en-US'); }
 function card(p) {
   return `<a class="pc" href="#/p/${p.i}"><div class="im"><img loading="lazy" src="${img(p.im[0], 1)}" alt="">${p.so ? '<div class="so">已售完</div>' : ''}</div>
@@ -489,6 +493,7 @@ function viewList() {
   const sym = CFG.symHide ? '' : (!state.q && symCat && state.cat === symCat) ? symBanner() : '';
   const hot = ((store.get('wade_extras', null) || {}).hot || []).map(i => BYID[i]).filter(p => p && !p.so).slice(0, 10);
   const home = !state.cat && !state.q ? [{ t: '最近看過', seen: 1, items: store.get('wade_seen', []).map(i => BYID[i]).filter(Boolean).slice(0, 10) },
+    { t: '🆕 最新上架', items: DATA.items.filter(p => !p.so && !p.lk).sort(byNew).slice(0, 10) },
     { t: '🔥 熱門商品', items: hot.length >= 4 ? hot : [] }]
     .concat((CFG.home || []).map(sc => ({ t: sc.t, items: sc.ids.map(i => BYID[i]).filter(Boolean) }))).filter(sc => sc.items.length) : [];
   $('#app').innerHTML = sym + home.map(sc => `<section class="hs"><h2>${esc(sc.t)}${sc.seen ? '<button class="clr" id="seenx">清除</button>' : ''}</h2><div class="hrow">${sc.items.map(card).join('')}</div></section>`).join('') +

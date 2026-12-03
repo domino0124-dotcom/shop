@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<!-- 商城後台 v2（2026-11-25）：勾選後逐一改價格 ／ v1：上下架連點不卡 -->
+<!-- 商城後台 v3（2026-12-03）：🆕 最新商品 ／ v2：勾選後逐一改價格 ／ v1：上下架連點不卡 -->
 <title>商城後台｜韋德機車精品</title>
 <meta name="theme-color" content="#16181d">
 <style>
@@ -177,7 +177,7 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none}.tbl .nm:hover
 </style>
 </head>
 <body>
-<header><div class="hd"><a class="home" href="#" id="home" title="回後台首頁"><span id="brand"><b>W</b></span><h1>商城後台 <small style="font-size:11px;font-weight:400;opacity:.6">v2</small></h1></a><a href="./" target="_blank">看商城 ↗</a></div></header>
+<header><div class="hd"><a class="home" href="#" id="home" title="回後台首頁"><span id="brand"><b>W</b></span><h1>商城後台 <small style="font-size:11px;font-weight:400;opacity:.6">v3</small></h1></a><a href="./" target="_blank">看商城 ↗</a></div></header>
 <main id="app"><div class="empty">載入中…</div></main>
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
@@ -297,15 +297,20 @@ function allItems() {
   });
   return out;
 }
+// 商品「上架時間」：蝦皮同步時記下第一次看到的時間(ft)；網站新增的用編號 C+年月日時分秒 換算
+const newKey = x => { if (x.ft) return x.ft; const m = /^C(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(x.i || ''); return m ? Date.UTC(2000 + +m[1], m[2] - 1, m[3], m[4] - 8, m[5], m[6]) : 0; };
+const byNew = (a, b) => (newKey(b) - newKey(a)) || ((Number(b.i) || 0) - (Number(a.i) || 0));
 function viewList(keep) {   // keep = 只更新下面清單，搜尋框不重畫（打字不會跳）
   if (keep !== true) keep = false;
   if (keep && !$('#lv')) keep = false;
   document.title = '商城後台｜韋德機車精品';
   if (location.hash && !(history.state && history.state.edit)) history.replaceState(history.state, '', location.pathname + location.search);
   EDITING = false;
-  const tabs = [['all', '全部'], ['c', '我新增的'], ['m', '已修改'], ['off', '已下架']];
+  const tabs = [['all', '全部'], ['new', '🆕 最新'], ['c', '我新增的'], ['m', '已修改'], ['off', '已下架']];
   let list = allItems();
-  const cnt = { all: list.length, c: list.filter(x => x._kind === 'c').length, m: list.filter(x => x._kind === 'm').length, off: list.filter(x => !x._on).length };
+  const wk = Date.now() - 14 * 864e5;
+  const cnt = { all: list.length, new: list.filter(x => newKey(x) > wk).length, c: list.filter(x => x._kind === 'c').length, m: list.filter(x => x._kind === 'm').length, off: list.filter(x => !x._on).length };
+  if (view.tab === 'new') list = [...list].sort(byNew);   // 最新上架的排最前面（數字＝最近 14 天新增）
   if (view.tab === 'c' || view.tab === 'm') list = list.filter(x => x._kind === view.tab);
   if (view.tab === 'off') list = list.filter(x => !x._on);
   if (view.q) { const ks = view.q.toLowerCase().split(/\s+/); list = list.filter(x => { const s = (x.n + ' ' + x.i).toLowerCase(); return ks.every(k => s.includes(k)); }); }
@@ -1477,6 +1482,9 @@ function viewSync() {
       const r = await ShopeeSync.build(files, CFG, log);
       const oldIds = new Set(PROD.items.map(p => p.i)), newIds = new Set(r.products.items.map(p => p.i));
       const added = r.products.items.filter(p => !oldIds.has(p.i)), removed = PROD.items.filter(p => !newIds.has(p.i));
+      // 記下每個商品第一次出現在網站的時間（之後「🆕 最新」照這個排）
+      const oldFt = {}; PROD.items.forEach(p => { if (p.ft) oldFt[p.i] = p.ft; }); const now = Date.now();
+      r.products.items.forEach(p => { if (oldFt[p.i]) p.ft = oldFt[p.i]; else if (!oldIds.has(p.i)) p.ft = now; });
       let changed = 0; const byOld = {}; PROD.items.forEach(p => byOld[p.i] = p);
       r.products.items.forEach(p => { const o = byOld[p.i]; if (o && JSON.stringify(o.v) !== JSON.stringify(p.v)) changed++; });
       sr.innerHTML = `<div class="box" style="background:#f7f7f5;box-shadow:none;margin:0"><b>讀取完成</b>
@@ -1489,7 +1497,8 @@ function viewSync() {
         try {
           await api('publish', { products: JSON.stringify(r.products), desc: JSON.stringify(r.desc) });
           PROD = r.products; BASE = {}; PROD.items.forEach((x, k) => { x._k = k; BASE[x.i] = x; }); descCache = r.desc;
-          sr.innerHTML = '<div class="box" style="background:#e7f3ec;box-shadow:none;margin:0">✅ 已發佈！網站約 1～2 分鐘後更新。</div>';
+          sr.innerHTML = `<div class="box" style="background:#e7f3ec;box-shadow:none;margin:0">✅ 已發佈！網站約 1～2 分鐘後更新。${added.length ? `<button class="btn solid" style="width:100%;margin-top:10px" id="seenew">🆕 查看這次新增的 ${added.length} 個商品</button>` : ''}</div>`;
+          if ($('#seenew')) $('#seenew').onclick = () => { view.tab = 'new'; view.q = ''; view.cat = ''; view.pg = 0; viewList(); };
         } catch (err) { $('#pe').textContent = err.message; b.disabled = false; b.textContent = '發佈到網站'; }
       };
     } catch (err) { sr.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
