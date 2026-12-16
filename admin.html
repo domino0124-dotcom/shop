@@ -655,6 +655,20 @@ function vEmbed(u) {
 async function reloadRowsQuiet() { const j = await api('list'); setRows(j.rows); }
 
 /* ---------- 編輯 / 新增 ---------- */
+// 商品說明預設文字：新增商品自動帶入；舊商品按「📋 插入預設說明」補上。要改字就改這兩段
+const DESC_HEAD = '#下單前請先詢問是否有貨\n＿＿＿＿＿＿＿＿＿\n';
+const DESC_TAIL = ['＿＿＿＿＿＿＿＿＿', '下單注意事項:',
+  '#本產品非直上商品 無DIY能力請勿購買', '#安裝上一定有公差 需要硬鎖車殼 若不能接受 請勿下單',
+  '#本產品無法試裝後再退貨', '#完美主義者請勿下單', '#若有其他疑慮請直接來本店面安裝',
+  '＿＿＿＿＿＿＿＿＿', '', '營業時間：',
+  '\t●週一到週五下午13點-晚上22點 週六14點-晚上22點', '\t●週日 公休 【店面與網拍同時不營業 不出貨】',
+  '聯絡電話：', '\t● 02-2998-7231', '\t● 0975-063-878', '＿＿＿＿＿＿＿＿', '注意事項：',
+  '\t●產品多少都有稍微瑕疵，不能接受請勿下單，完美主義者請勿下單', '\t●如產品經組裝或使用，恕不接受退換貨',
+  '\t●拆封請全程錄影確保商品完整性，否則將不受理商品退換貨', '\t●商品七日內都可退換貨，若使用過或是包裝拆除，恕不接受退換貨',
+  '\t●若商品超過七日 一律不受理'].join('\n');
+const DESC_HEAD_MARK = '下單前請先詢問是否有貨', DESC_TAIL_MARK = '若商品超過七日';
+const DESC_DEFAULT = DESC_HEAD + '\n' + DESC_TAIL;
+
 let descCache = null;
 // 編輯頁的返回：記住清單在第幾頁、捲到哪，返回時回到原位
 let EDITING = false, LISTY = 0;
@@ -693,7 +707,7 @@ async function viewEdit(x, fromHistory) {
   }
   EDITING = true;
   const isNew = !x, isShopee = !!(x && BASE[x.i]);
-  const it = x ? JSON.parse(JSON.stringify(x)) : { n: '', c: catList()[0], im: [], v: [['', '', '', '']], t: '' };
+  const it = x ? JSON.parse(JSON.stringify(x)) : { n: '', c: catList()[0], im: [], v: [['', '', '', '']], t: '', d: DESC_DEFAULT };
   if (isShopee && it.d == null) {
     $('#app').innerHTML = '<div class="empty">讀取商品說明…</div>';
     if (!descCache) descCache = await fetch('desc.json').then(r => r.json()).catch(() => ({}));
@@ -747,7 +761,7 @@ async function viewEdit(x, fromHistory) {
     <button class="btn sm" style="margin-top:8px" id="vup">📤 直接上傳影片檔</button>
     <div class="hint">可以直接上傳手機裡的影片（上限 200MB，像蝦皮一樣），或貼 YouTube／Shorts、IG Reels、FB、TikTok 連結。最多 5 支。<br>上傳的影片要等雲端硬碟處理幾分鐘，才能在商城播放。</div><div class="hint" id="vdk"></div></div>
   <div class="box"><h2>商品說明</h2><textarea id="d" rows="7" placeholder="特色、適用車種、注意事項…">${esc(it.d || '')}</textarea><input type="file" id="dfile" accept="image/*" multiple hidden>
-    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="dimg">🖼 在游標位置插入圖片</button><button class="btn sm gray" id="dpv">👀 預覽</button></div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="dimg">🖼 在游標位置插入圖片</button><button class="btn sm" id="ddef">📋 插入預設說明</button><button class="btn sm gray" id="dpv">👀 預覽</button></div>
     <div class="hint">先在文字裡點一下想放圖的位置，再按「插入圖片」。[[img:…]] 那一行就是圖片，整行刪掉＝拿掉那張圖。</div>
     <div id="dprev" hidden style="margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px;max-height:500px;overflow:auto"></div></div>
   </div></div>
@@ -774,6 +788,18 @@ async function viewEdit(x, fromHistory) {
   const keepPos = () => { dpos = dta.selectionStart || 0; };
   dta.addEventListener('keyup', keepPos); dta.addEventListener('click', keepPos); dta.addEventListener('blur', keepPos);
   $('#dimg').onclick = () => $('#dfile').click();
+  // 插入預設說明：空的整段帶入；有內容只補缺的（開頭那句放最上面、注意事項放最後），不重複
+  $('#ddef').onclick = () => {
+    let v = dta.value; const add = [];
+    if (!v.trim()) { v = DESC_DEFAULT; add.push('整段'); }
+    else {
+      if (!v.includes(DESC_TAIL_MARK)) { v = v.replace(/\s+$/, '') + '\n\n' + DESC_TAIL; add.push('注意事項'); }
+      if (!v.includes(DESC_HEAD_MARK)) { v = DESC_HEAD + v; add.push('開頭'); }
+    }
+    if (!add.length) return toast('已經有預設說明了，沒有重複加');
+    dta.value = v; dta.dispatchEvent(new Event('input'));
+    toast('已加入預設說明，記得按「儲存」');
+  };
   $('#dfile').onchange = async e => {
     const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
     const b = $('#dimg'); b.disabled = true; const urls = [];
