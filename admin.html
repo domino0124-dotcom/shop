@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<!-- 商城後台 v3（2026-12-03）：🆕 最新商品 ／ v2：勾選後逐一改價格 ／ v1：上下架連點不卡 -->
+<!-- 商城後台 v4（2026-12-29）：網址加 ?tab=o 直接開「訂單」（店務帳第一頁的按鈕用） ／ v3（2026-12-03）：🆕 最新商品 ／ v2：勾選後逐一改價格 ／ v1：上下架連點不卡 -->
 <title>商城後台｜韋德機車精品</title>
 <meta name="theme-color" content="#16181d">
 <style>
@@ -254,10 +254,11 @@ function viewLogin(msg) {
 
 // 上次的資料先存在這台電腦，打開時馬上顯示，背景再跟 GAS 對一次最新的
 function setRows(rows) { ROWS = {}; rows.forEach(r => ROWS[r.id] = r); ls.set('wade_admin_rows', rows); }
+const START_TAB = (t => ['o', 'r', 'h', 'c', 's'].includes(t) ? t : 'p')(new URLSearchParams(location.search).get('tab'));   // 網址 ?tab=o → 直接開訂單
 function firstView(h) {
   const m = (h || location.hash).match(/^#edit\/(.+)$/);
   const it = m && allItems().find(x => x.i === decodeURIComponent(m[1]));
-  it ? viewEdit(it) : viewList();
+  it ? viewEdit(it) : START_TAB !== 'p' ? showTab(START_TAB) : viewList();
 }
 async function loadRows() {
   guardHistory();
@@ -681,7 +682,7 @@ function guardHistory() {
   if (history.state && (history.state.tab || history.state.edit || history.state.root)) return;
   const full = location.href;
   history.replaceState({ root: 1 }, '', location.pathname + location.search);
-  history.pushState({ tab: 'p' }, '', full);
+  history.pushState({ tab: START_TAB }, '', full);
 }
 let LASTBACK = 0;
 addEventListener('popstate', () => {
